@@ -51,6 +51,14 @@ In locale la pagina di accesso mostra **Modalità sviluppo** con i pulsanti "Com
 
 Per provarla dal telefono sulla stessa rete: `php artisan serve --host=0.0.0.0` e apri l'indirizzo IP del PC. Da WSL può servire inoltrare la porta da Windows.
 
+## Provarla dal telefono con GitHub Codespaces
+
+Su GitHub: **Code → Codespaces → Create codespace** (sul branch giusto). La prima volta ci mette qualche minuto: installa tutto, crea il database di prova e avvia il sito.
+
+Poi nella scheda **Porte** la porta `8000` (Panini) ha un indirizzo tipo `https://<nome>-8000.app.github.dev`: deve essere **Pubblica** (lo script prova a impostarlo da solo; altrimenti clic destro → Visibilità porta → Pubblica). Apri quell'indirizzo dal telefono e aggiungilo alla schermata Home.
+
+Il Codespace si spegne dopo circa 30 minuti senza attività: riaprilo da GitHub e il sito riparte da solo. Con la porta pubblica chiunque abbia l'indirizzo può entrare con i pulsanti di prova, anche come bar: non condividerlo.
+
 ## Accesso con Google
 
 1. Google Cloud Console → API e servizi → Credenziali → **Crea ID client OAuth** (applicazione web).
