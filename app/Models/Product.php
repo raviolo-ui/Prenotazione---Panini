@@ -6,7 +6,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Product extends Model
 {
@@ -17,7 +17,7 @@ class Product extends Model
     public const KIND_DRINK = 'drink';
 
     protected $fillable = [
-        'kind', 'name', 'label', 'category', 'description', 'price_cents', 'badge', 'badge_tone',
+        'kind', 'name', 'label', 'category', 'description', 'ingredients', 'price_cents', 'badge', 'badge_tone',
         'gift', 'is_hot', 'is_featured', 'is_available', 'includes_product_id', 'image_path', 'sort_order',
     ];
 
@@ -65,7 +65,17 @@ class Product extends Model
 
     public function imageUrl(): ?string
     {
-        return $this->image_path ? Storage::disk('public')->url($this->image_path) : null;
+        return $this->image_path ? asset('storage/'.$this->image_path) : null;
+    }
+
+    /** Ingredienti come lista: "Speck, Edamer" -> ['Speck', 'Edamer']. */
+    public function ingredientList(): array
+    {
+        return collect(explode(',', (string) $this->ingredients))
+            ->map(fn ($i) => Str::ucfirst(trim($i)))
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /** Dati per il listino lato studente (Alpine). */
@@ -78,6 +88,7 @@ class Product extends Model
             'label' => $this->displayLabel(),
             'category' => $this->category,
             'description' => $this->description,
+            'ingredients' => $this->ingredientList(),
             'price' => $this->price_cents,
             'badge' => $this->badge,
             'badgeTone' => $this->badge_tone,

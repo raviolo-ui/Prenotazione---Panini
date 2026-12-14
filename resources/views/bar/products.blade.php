@@ -7,6 +7,7 @@
         'label' => $p->label,
         'category' => $p->category,
         'description' => $p->description,
+        'ingredients' => $p->ingredients,
         'price' => number_format($p->price_cents / 100, 2, ',', ''),
         'badge' => $p->badge,
         'badge_tone' => $p->badge_tone,
@@ -18,7 +19,7 @@
         'is_available' => $p->is_available,
         'image' => $p->imageUrl(),
     ]]);
-    $blank = ['id' => null, 'kind' => 'item', 'name' => '', 'label' => '', 'category' => '', 'description' => '', 'price' => '',
+    $blank = ['id' => null, 'kind' => 'item', 'name' => '', 'label' => '', 'category' => '', 'description' => '', 'ingredients' => '', 'price' => '',
         'badge' => '', 'badge_tone' => 'light', 'gift' => '', 'includes_product_id' => null, 'sort_order' => 0,
         'is_hot' => true, 'is_featured' => false, 'is_available' => true, 'image' => null];
 
@@ -175,6 +176,8 @@
                         <input name="category" x-model="f.category" list="categories" maxlength="40" placeholder="Pizzette" class="{{ $input }}"></label>
                     <label class="col-span-2 block" x-show="f.kind !== 'drink'"><span class="{{ $lbl }}">Descrizione</span>
                         <input name="description" x-model="f.description" maxlength="140" placeholder="Calda, profumata, ricca di sapore" class="{{ $input }}"></label>
+                    <label class="col-span-2 block" x-show="f.kind !== 'drink'"><span class="{{ $lbl }}">Ingredienti <span class="font-normal normal-case tracking-normal">· separati da virgola</span></span>
+                        <input name="ingredients" x-model="f.ingredients" maxlength="300" placeholder="Speck, Edamer, funghi trifolati" class="{{ $input }}"></label>
                     <label class="col-span-2 block" x-show="f.kind === 'item'"><span class="{{ $lbl }}">Nome per il bar</span>
                         <input name="label" x-model="f.label" maxlength="80" placeholder="Pizzetta Margherita" class="{{ $input }}"></label>
                     <label class="col-span-2 block" x-show="f.kind === 'menu'"><span class="{{ $lbl }}">Il menù contiene</span>

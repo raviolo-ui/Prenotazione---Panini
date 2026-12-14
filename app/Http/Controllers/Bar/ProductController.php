@@ -62,6 +62,7 @@ class ProductController extends Controller
             'label' => ['nullable', 'string', 'max:80'],
             'category' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:140'],
+            'ingredients' => ['nullable', 'string', 'max:300'],
             'price' => ['required', 'regex:/^\d{1,3}([.,]\d{1,2})?$/'],
             'badge' => ['nullable', 'string', 'max:30'],
             'badge_tone' => ['nullable', Rule::in(['lime', 'light', 'brand'])],

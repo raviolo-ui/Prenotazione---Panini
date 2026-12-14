@@ -96,8 +96,8 @@
                         <p class="mt-1.5 text-[13px] leading-snug text-offer-muted">{{ $offer->description }}</p>
                         <div class="mt-auto flex items-center justify-between pt-3">
                             <span class="font-wide text-[21px] font-extrabold">{{ $offer->price() }}</span>
-                            <button type="button" @click="add({{ $offer->id }}, $event)" :disabled="!canOrder"
-                                    class="press relative grid size-12 place-items-center rounded-full bg-offer-btn text-offer-btn-fg hover:scale-105 disabled:opacity-40"
+                            <button type="button" @click="add({{ $offer->id }}, $event)" :aria-disabled="!canOrder"
+                                    class="press relative grid size-12 place-items-center rounded-full bg-offer-btn text-offer-btn-fg hover:scale-105 aria-disabled:opacity-40 aria-disabled:hover:scale-100"
                                     aria-label="Aggiungi {{ $offer->name }}">
                                 <x-icon name="plus" class="size-5" />
                                 <span x-cloak x-show="qty({{ $offer->id }})" x-transition.scale
@@ -153,9 +153,10 @@
         <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4 min-[1180px]:grid-cols-5">
             @forelse ($products as $p)
                 <article x-show="shows(@js($p->category))" data-vt style="--vt: p-{{ $p->id }}; --i: {{ min($loop->index + 5, 16) }}"
-                         x-data="{ ex: false, t: null, poke() { this.ex = true; clearTimeout(this.t); this.t = setTimeout(() => this.ex = false, 2800) } }"
+                         x-data="{ ex: false, info: false, t: null, poke() { this.ex = true; clearTimeout(this.t); this.t = setTimeout(() => this.ex = false, 2800) } }"
                          class="reveal group relative flex flex-col rounded-[24px] border bg-surface p-2 transition-[border-color,box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-float)]"
-                         :class="qty({{ $p->id }}) ? 'border-brand ring-1 ring-brand' : 'border-line'">
+                         :class="qty({{ $p->id }}) ? 'border-brand ring-1 ring-brand' : 'border-line'"
+                         @click.outside="info = false">
 
                     <div class="photo-ph relative aspect-square overflow-hidden rounded-[18px] sm:aspect-[1/0.92]">
                         @if ($p->imageUrl())
@@ -175,6 +176,24 @@
                                 @endif
                             </span>
                         @endif
+
+                        {{-- ingredienti: si aprono passando col mouse, o toccando "i" sul telefono --}}
+                        @if ($ingredients = $p->ingredientList())
+                            <div class="ing" :class="info && 'is-open'" @click="info = false">
+                                <p class="ing-title">Ingredienti</p>
+                                <ul class="mt-2 flex flex-wrap gap-1.5">
+                                    @foreach ($ingredients as $ingredient)
+                                        <li style="--d: {{ $loop->index }}">{{ $ingredient }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                            <button type="button" @click.stop="info = !info" :aria-expanded="info"
+                                    class="press absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-ink/55 text-cream backdrop-blur-md [@media(hover:hover)]:hidden"
+                                    aria-label="Ingredienti di {{ $p->name }}">
+                                <x-icon name="info" class="size-4" x-show="!info" />
+                                <x-icon name="x" class="size-4" x-cloak x-show="info" />
+                            </button>
+                        @endif
                     </div>
 
                     <div class="flex flex-1 flex-col px-2 pb-1.5 pt-3">
@@ -186,8 +205,8 @@
                             <span class="pb-2 font-wide text-[16px] font-bold sm:text-[16.5px]">{{ $p->price() }}</span>
 
                             {{-- pulsante + --}}
-                            <button type="button" x-show="!qty({{ $p->id }})" @click="add({{ $p->id }}, $event)" :disabled="!canOrder"
-                                    class="press grid size-10 place-items-center rounded-full bg-brand text-ink hover:scale-110 hover:bg-brand-hover disabled:bg-raised disabled:text-subtle"
+                            <button type="button" x-show="!qty({{ $p->id }})" @click="add({{ $p->id }}, $event)" :aria-disabled="!canOrder"
+                                    class="press grid size-10 place-items-center rounded-full bg-brand text-ink hover:scale-110 hover:bg-brand-hover aria-disabled:bg-raised aria-disabled:text-subtle aria-disabled:hover:scale-100 aria-disabled:hover:bg-raised"
                                     aria-label="Aggiungi {{ $p->name }}">
                                 <x-icon name="plus" class="size-5" />
                             </button>

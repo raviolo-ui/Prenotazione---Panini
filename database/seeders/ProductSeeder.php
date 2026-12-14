@@ -13,14 +13,28 @@ class ProductSeeder extends Seeder
         $items = [
             ['Piadina cotto', 'Piadina cotto', 'Piadine', 'Cotto e formaggio', 350, 'Fusotti in omaggio', 'lime', 'fusotti', true],
             ['Caliente', 'Focaccia Caliente', 'Focacce', 'Provola affumicata e salame piccante', 350, 'Nuovo', 'light', null, true],
-            ['Fumè', 'Focaccia Fumè', 'Focacce', 'Speck, provola affumicata e radicchio', 350, 'Nuovo', 'light', null, true],
+            ['Fumè', 'Focaccia Fumè', 'Focacce', 'Provola filante, pancetta e funghi', 350, 'Nuovo', 'light', null, true],
             ['Cotoletta', 'Cotoletta', 'Ghiotti', 'Pollo croccante ed Edamer', 350, null, null, null, true],
             ['Italiana', 'Focaccia Italiana', 'Focacce', 'Rucola, mozzarella e stracchino', 350, null, null, null, false],
             ['Hot Dog', 'Hot Dog', 'Panini', 'Würstel di pollo e tacchino', 250, null, null, null, true],
             ['Margherita', 'Pizzetta Margherita', 'Pizzette', 'Calda, profumata, ricca di sapore', 200, 'La più amata', 'brand', null, true],
             ['Rustico Piccante', 'Rustico Piccante', 'Rustici', 'Salume piccante e formaggio cremoso', 350, null, null, null, true],
-            ['Alpino', 'Panino Alpino', 'Sfiziosi', 'Speck, brie e noci', 350, null, null, null, true],
-            ['Campagnolo', 'Campagnolo', 'Ghiotti', 'Salsiccia, patate e scamorza', 350, null, null, null, true],
+            ['Alpino', 'Panino Alpino', 'Sfiziosi', 'Speck, Edamer e funghi trifolati', 350, null, null, null, true],
+            ['Campagnolo', 'Campagnolo', 'Ghiotti', 'Porchetta e funghi nel pane al rosmarino', 350, null, null, null, true],
+        ];
+
+        // Dalle schede del bar.
+        $ingredients = [
+            'Piadina cotto' => 'Piadina, prosciutto cotto, formaggio Edamer',
+            'Caliente' => 'Focaccia, provola affumicata, salame piccante',
+            'Fumè' => 'Focaccia, provola filante, pancetta croccante, funghi champignons',
+            'Cotoletta' => 'Cotoletta di pollo, formaggio Edamer, pane morbido',
+            'Italiana' => 'Focaccia, rucola, mozzarella, stracchino',
+            'Hot Dog' => 'Würstel di pollo e tacchino, pane da hot dog',
+            'Margherita' => 'Pomodoro, mozzarella',
+            'Rustico Piccante' => 'Salume piccante, formaggio cremoso',
+            'Alpino' => 'Speck, formaggio Edamer, funghi trifolati',
+            'Campagnolo' => 'Pane al rosmarino, porchetta, formaggio Edamer, funghi trifolati, maionese',
         ];
 
         $byName = [];
@@ -29,6 +43,7 @@ class ProductSeeder extends Seeder
                 'label' => $label,
                 'category' => $category,
                 'description' => $description,
+                'ingredients' => $ingredients[$name] ?? null,
                 'price_cents' => $price,
                 'badge' => $badge,
                 'badge_tone' => $tone,
@@ -42,6 +57,7 @@ class ProductSeeder extends Seeder
             'label' => 'Menù Piadina e Bibita',
             'category' => 'Menù',
             'description' => 'Piadina cotto ed Edamer + bibita a scelta',
+            'ingredients' => 'Piadina, prosciutto cotto, formaggio Edamer, bibita a scelta',
             'price_cents' => 500,
             'is_hot' => true,
             'is_featured' => true,
