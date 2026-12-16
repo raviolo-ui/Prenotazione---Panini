@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Announcement;
 use App\Models\Order;
 use App\Models\PrepStatus;
 use App\Models\Product;
@@ -26,6 +27,19 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedDemoOrders($domain);
+        $this->seedDemoAnnouncements();
+    }
+
+    private function seedDemoAnnouncements(): void
+    {
+        Announcement::updateOrCreate(['title' => 'Salve Studenti, arriva la Focaccia Fumè!'], [
+            'body' => "Provola filante, pancetta croccante e funghi: da questa settimana la trovi nel listino.",
+            'tone' => 'promo',
+        ]);
+        Announcement::updateOrCreate(['title' => 'Venerdì il bar chiude alle 11:30'], [
+            'body' => 'Per l\'assemblea d\'istituto il ritiro è anticipato alla prima ricreazione.',
+            'tone' => 'warning',
+        ]);
     }
 
     /** Ordini finti per vedere il pannello bar e lo storico pieni. */

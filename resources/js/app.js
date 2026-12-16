@@ -536,6 +536,52 @@ Alpine.data('barBoard', (cfg) => ({
 }));
 
 /* Indicatore che scivola sotto la voce attiva di un gruppo di pulsanti */
+/* ------------------------------------------------------------------ */
+/* Avvisi del bar: pop-up a ogni apertura del sito. "Già visto" vale   */
+/* solo per la visita in corso (sessionStorage): riaprendo il sito o   */
+/* l'app sul telefono ricompare; navigando tra le pagine no.           */
+/* ------------------------------------------------------------------ */
+Alpine.data('notices', (list, storageKey) => ({
+  items: [],
+  index: 0,
+  open: false,
+
+  init() {
+    const seen = this.seen();
+    this.items = list.filter((n) => !seen.includes(n.key));
+    if (!this.items.length) return;
+    // dopo l'entrata della pagina, così l'animazione si nota
+    setTimeout(() => (this.open = true), 700);
+    this.$watch('open', (v) => document.documentElement.classList.toggle('overflow-hidden', v));
+  },
+  seen() {
+    try {
+      return JSON.parse(sessionStorage.getItem(storageKey)) || [];
+    } catch {
+      return [];
+    }
+  },
+  get current() {
+    return this.items[this.index] || {};
+  },
+  go(i) {
+    if (i < 0 || i >= this.items.length || i === this.index) return;
+    const swap = this.$refs.swap;
+    swap.dataset.dir = i > this.index ? 'next' : 'prev';
+    this.index = i;
+    retrigger(swap, 'is-anim');
+  },
+  next() {
+    if (this.index < this.items.length - 1) this.go(this.index + 1);
+    else this.close();
+  },
+  close() {
+    const keys = [...new Set([...this.seen(), ...this.items.map((n) => n.key)])].slice(-50);
+    sessionStorage.setItem(storageKey, JSON.stringify(keys));
+    this.open = false;
+  },
+}));
+
 Alpine.data('slider', () => ({
   style: '',
   init() {

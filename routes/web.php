@@ -46,5 +46,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/listino/{product}/disponibile', [Bar\ProductController::class, 'toggle'])->name('products.toggle');
 
         Route::get('/storico', [Bar\HistoryController::class, 'index'])->name('history');
+
+        Route::get('/avvisi', [Bar\AnnouncementController::class, 'index'])->name('announcements');
+        Route::post('/avvisi', [Bar\AnnouncementController::class, 'store'])->name('announcements.store');
+        Route::put('/avvisi/{announcement}', [Bar\AnnouncementController::class, 'update'])->name('announcements.update');
+        Route::post('/avvisi/{announcement}/visibile', [Bar\AnnouncementController::class, 'toggle'])->name('announcements.toggle');
+        Route::delete('/avvisi/{announcement}', [Bar\AnnouncementController::class, 'destroy'])->name('announcements.destroy');
     });
 });

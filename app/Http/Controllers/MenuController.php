@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\Service;
@@ -31,6 +32,8 @@ class MenuController extends Controller
             'drinks' => $drinks,
             'categories' => $products->pluck('category')->filter()->unique()->values(),
             'todayOrder' => $todayOrder,
+            'notices' => Announcement::query()->current()->latest()->get()
+                ->map->toPopupArray($request->user())->values(),
             'clock' => Service::clock(),
             'isOpen' => Service::isOpen(),
         ]);

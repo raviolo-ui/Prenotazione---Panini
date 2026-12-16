@@ -12,7 +12,7 @@
 
         <nav x-data="slider" class="relative ml-2 hidden rounded-full bg-raised p-1 lg:flex">
             <span class="absolute inset-y-1 left-0 rounded-full bg-cream shadow-sm transition-all duration-500 ease-[cubic-bezier(.16,1,.3,1)]" :style="style"></span>
-            @foreach ([['bar.dashboard', 'dashboard', 'Ordini di oggi'], ['bar.products', 'products', 'Listino'], ['bar.history', 'history', 'Storico']] as [$route, $key, $label])
+            @foreach ([['bar.dashboard', 'dashboard', 'Ordini di oggi'], ['bar.products', 'products', 'Listino'], ['bar.history', 'history', 'Storico'], ['bar.announcements', 'announcements', 'Avvisi']] as [$route, $key, $label])
                 <a href="{{ route($route) }}" data-active="{{ $active === $key ? 'true' : 'false' }}"
                    class="relative rounded-full px-4 py-2 text-[13.5px] font-medium transition-colors {{ $active === $key ? 'text-ink' : 'text-muted hover:text-fg' }}">{{ $label }}</a>
             @endforeach
@@ -33,6 +33,7 @@
                     ['href' => route('bar.dashboard'), 'label' => 'Ordini di oggi', 'icon' => 'receipt', 'active' => $active === 'dashboard'],
                     ['href' => route('bar.products'), 'label' => 'Listino', 'icon' => 'grid', 'active' => $active === 'products'],
                     ['href' => route('bar.history'), 'label' => 'Storico', 'icon' => 'history', 'active' => $active === 'history'],
+                    ['href' => route('bar.announcements'), 'label' => 'Avvisi', 'icon' => 'megaphone', 'active' => $active === 'announcements'],
                 ]" />
             </div>
             <form method="POST" action="{{ route('logout') }}" class="hidden lg:block">
