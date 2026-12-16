@@ -2,7 +2,7 @@
     <main class="mx-auto flex min-h-dvh max-w-[1240px] flex-col gap-3.5 p-3.5 sm:p-6 lg:grid lg:grid-cols-[1.12fr_.88fr] lg:gap-4 lg:p-8 lg:py-[max(2rem,calc((100dvh-820px)/2))]">
 
         {{-- Pannello arancione --}}
-        <section class="reveal relative flex min-h-[62dvh] flex-col overflow-hidden rounded-[32px] bg-brand p-7 text-ink sm:p-10 lg:min-h-[760px] lg:p-11" style="--i:0">
+        <section class="reveal relative flex min-h-[clamp(300px,44dvh,400px)] flex-col overflow-hidden rounded-[32px] bg-brand p-6 text-ink sm:min-h-[56dvh] sm:p-10 lg:min-h-[760px] lg:p-11" style="--i:0">
             <div class="aurora -right-24 -top-24 size-80 bg-[#ffb36b]/70"></div>
             <div class="aurora -bottom-32 left-10 size-96 bg-[#ff5a00]/40" style="animation-delay:-6s"></div>
 
@@ -25,7 +25,7 @@
                 </div>
             </div>
 
-            <h1 class="relative mt-auto font-display text-[clamp(4.2rem,19.5vw,8.2rem)] uppercase leading-[.86] lg:mt-auto lg:text-[clamp(6rem,9.6vw,8.6rem)]">
+            <h1 class="relative mt-auto pt-6 font-display text-[clamp(3.6rem,17vw,8.2rem)] sm:pt-0 sm:text-[clamp(4.2rem,19.5vw,8.2rem)] uppercase leading-[.86] lg:mt-auto lg:text-[clamp(6rem,9.6vw,8.6rem)]">
                 <span class="mask-line" style="--i:1"><span>Prenota.</span></span>
                 <span class="mask-line" style="--i:2"><span>Ritira.</span></span>
                 <span class="mask-line" style="--i:3"><span>Mangia.</span></span>

@@ -6,7 +6,7 @@
     $shop = [
         'products' => $products->map->toMenuArray()->values(),
         'offer' => $offer?->toMenuArray(),
-        'drinks' => $drinks->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->values(),
+        'drinks' => $drinks->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'image' => $d->imageUrl()])->values(),
         'open' => $isOpen,
         'locked' => (bool) $todayOrder,
         'ignoreCutoff' => $clock['ignoreCutoff'],
@@ -44,9 +44,28 @@
                 <span class="mask-line" style="--i:3"><span>Mangia.</span></span>
             </h1>
 
-            <p class="reveal mt-7 hidden max-w-[440px] text-[15.5px] leading-relaxed text-muted sm:block" style="--i:6">
+            <p class="reveal mt-7 hidden max-w-[440px] text-[15.5px] leading-relaxed text-muted sm:block md:max-w-[55%]" style="--i:6">
                 Scegli dal listino del bar, metti nel carrello e conferma: al banco troverai tutto pronto a tuo nome.
             </p>
+
+            {{-- vetrina: tre piatti che galleggiano (da tablet in su) --}}
+            @php
+                $showcase = $products->filter->imageUrl()
+                    ->sortBy(fn ($p) => array_search($p->name, ['Campagnolo', 'Margherita', 'Hot Dog']) === false ? 99 : array_search($p->name, ['Campagnolo', 'Margherita', 'Hot Dog']))
+                    ->take(3)->values();
+                $plates = [
+                    ['right-[5%] top-[7%] size-[clamp(130px,14vw,190px)]', '0s', 4],
+                    ['right-[27%] top-[47%] size-[clamp(80px,7.5vw,104px)]', '-1.6s', 5],
+                    ['right-[4%] bottom-[7%] size-[clamp(100px,10vw,140px)]', '-3.1s', 6],
+                ];
+            @endphp
+            @foreach ($showcase as $i => $p)
+                <div class="plate reveal pointer-events-none absolute -z-[5] hidden md:block {{ $plates[$i][0] }}" style="--i:{{ $plates[$i][2] }}; --fd: {{ $plates[$i][1] }}" aria-hidden="true">
+                    <div class="plate-in size-full overflow-hidden rounded-full bg-[#eee5d5] shadow-[0_24px_60px_-18px_rgba(0,0,0,.75)] ring-1 ring-white/10">
+                        <img src="{{ $p->imageUrl() }}" alt="" class="size-full scale-[1.18] object-cover">
+                    </div>
+                </div>
+            @endforeach
         </div>
 
         <div class="grid gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1 lg:grid-rows-[auto_1fr]">
@@ -83,7 +102,7 @@
                 <article class="reveal group flex gap-4 rounded-[28px] bg-offer p-2.5 text-offer-fg sm:p-3" style="--i:3">
                     <div class="relative aspect-square w-[42%] max-w-[180px] shrink-0 overflow-hidden rounded-[20px] bg-offer-photo sm:aspect-[4/5]">
                         @if ($offer->imageUrl())
-                            <img src="{{ $offer->imageUrl() }}" alt="" class="size-full object-cover transition-transform duration-700 group-hover:scale-105">
+                            <img src="{{ $offer->imageUrl() }}" alt="" class="size-full bg-[#eee5d5] object-contain transition-transform duration-700 group-hover:scale-105">
                         @else
                             <div class="grid size-full place-items-center">
                                 <span class="font-display text-[80px] uppercase leading-none text-offer-fg/[.08] transition-transform duration-700 group-hover:-rotate-6 group-hover:scale-110">M</span>
@@ -158,7 +177,7 @@
                          :class="qty({{ $p->id }}) ? 'border-brand ring-1 ring-brand' : 'border-line'"
                          @click.outside="info = false">
 
-                    <div class="photo-ph relative aspect-square overflow-hidden rounded-[18px] sm:aspect-[1/0.92]">
+                    <div class="photo-ph ing-host relative aspect-square overflow-hidden rounded-[18px] sm:aspect-[1/0.92]">
                         @if ($p->imageUrl())
                             <img src="{{ $p->imageUrl() }}" alt="{{ $p->name }}" loading="lazy" class="size-full object-cover transition-transform duration-700 group-hover:scale-105">
                         @else
@@ -180,10 +199,10 @@
                         {{-- ingredienti: si aprono passando col mouse, o toccando "i" sul telefono --}}
                         @if ($ingredients = $p->ingredientList())
                             <div class="ing" :class="info && 'is-open'" @click="info = false">
-                                <p class="ing-title">Ingredienti</p>
+                                <p class="ing-title" style="--d: 0">Ingredienti</p>
                                 <ul class="mt-2 flex flex-wrap gap-1.5">
                                     @foreach ($ingredients as $ingredient)
-                                        <li style="--d: {{ $loop->index }}">{{ $ingredient }}</li>
+                                        <li style="--d: {{ $loop->iteration }}">{{ $ingredient }}</li>
                                     @endforeach
                                 </ul>
                             </div>
@@ -357,6 +376,72 @@
         </div>
     </div>
 
+    {{-- ============================== AVVISI DEL BAR ============================== --}}
+    @if ($notices->isNotEmpty())
+        <div x-data="notices(@js($notices), @js('panini-notices-'.$user->id))" x-cloak x-show="open"
+             @keydown.escape.window="open && close()" @keydown.arrow-right.window="open && go(index + 1)" @keydown.arrow-left.window="open && go(index - 1)"
+             class="fixed inset-0 z-[70] grid items-end p-0 sm:place-items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="notice-title">
+            <div x-show="open" x-transition.opacity.duration.400ms @click="close()" class="absolute inset-0 bg-black/60 backdrop-blur-md"></div>
+
+            <div x-show="open"
+                 x-transition:enter="transition duration-700 ease-[cubic-bezier(.34,1.56,.64,1)]" x-transition:enter-start="translate-y-full opacity-60 sm:translate-y-10 sm:scale-90 sm:opacity-0"
+                 x-transition:leave="transition duration-300 ease-[cubic-bezier(.4,0,1,1)]" x-transition:leave-end="translate-y-full sm:translate-y-4 sm:scale-95 sm:opacity-0"
+                 class="relative w-full overflow-hidden rounded-t-[32px] border border-line bg-surface shadow-[var(--shadow-float)] sm:max-w-[440px] sm:rounded-[32px]">
+
+                {{-- bagliore colorato in alto, cambia col tipo di avviso --}}
+                <div class="pointer-events-none absolute -top-24 left-1/2 h-48 w-[120%] -translate-x-1/2 rounded-full blur-3xl transition-colors duration-700"
+                     :class="{ 'bg-cream/15': current.tone === 'info', 'bg-brand/30': current.tone === 'warning', 'bg-lime/25': current.tone === 'promo' }"></div>
+
+                <div class="relative px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-7 sm:pb-7">
+                    <div class="flex items-center justify-between">
+                        <p class="text-[13px] text-muted">
+                            Avvisi dal bar
+                            <span x-show="items.length > 1" x-text="'· ' + (index + 1) + ' di ' + items.length"></span>
+                        </p>
+                        <button type="button" @click="close()" class="press grid size-9 place-items-center rounded-full border border-line-strong hover:bg-raised" aria-label="Chiudi">
+                            <x-icon name="x" class="size-4" />
+                        </button>
+                    </div>
+
+                    <div x-ref="swap" class="is-anim mt-5">
+                        <div class="relative size-14">
+                            <span class="nt-halo absolute inset-0 rounded-[20px]"
+                                  :class="{ 'bg-cream/40': current.tone === 'info', 'bg-brand/50': current.tone === 'warning', 'bg-lime/50': current.tone === 'promo' }"></span>
+                            <span class="nt-icon relative grid size-14 place-items-center rounded-[20px] text-ink transition-colors duration-500"
+                                  :class="{ 'bg-cream': current.tone === 'info', 'bg-brand': current.tone === 'warning', 'bg-lime': current.tone === 'promo' }">
+                                <x-icon name="info" class="size-6" x-show="current.tone === 'info'" />
+                                <x-icon name="alert" class="size-6" x-show="current.tone === 'warning'" />
+                                <x-icon name="sparkle" class="size-6" x-show="current.tone === 'promo'" />
+                            </span>
+                        </div>
+
+                        <p class="nt-in mt-5 text-[12px] font-semibold uppercase tracking-[.14em]" style="--n: 0"
+                           :class="{ 'text-muted': current.tone === 'info', 'text-brand': current.tone === 'warning', 'text-lime': current.tone === 'promo' }"
+                           x-text="current.toneLabel"></p>
+                        <h2 id="notice-title" class="nt-in mt-1.5 font-wide text-[22px] font-extrabold leading-tight sm:text-[24px]" style="--n: 1" x-text="current.title"></h2>
+                        <p class="nt-in mt-2 whitespace-pre-line text-[15px] leading-relaxed text-muted" style="--n: 2" x-show="current.body" x-text="current.body"></p>
+                    </div>
+
+                    <div class="mt-7 flex items-center gap-3">
+                        <div class="flex flex-1 items-center gap-1.5" x-show="items.length > 1">
+                            <template x-for="(n, i) in items" :key="n.key">
+                                <button type="button" @click="go(i)" :aria-label="'Avviso ' + (i + 1)"
+                                        class="h-2 rounded-full transition-all duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
+                                        :class="i === index ? 'w-7 bg-fg' : 'w-2 bg-line-strong hover:bg-muted'"></button>
+                            </template>
+                        </div>
+                        <button type="button" @click="next()"
+                                class="press ml-auto flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 font-wide text-[15px] font-bold text-ink hover:bg-brand-hover"
+                                :class="items.length > 1 ? '' : 'w-full justify-center'">
+                            <span x-text="index < items.length - 1 ? 'Avanti' : 'Ho capito'"></span>
+                            <x-icon name="chevron-right" class="size-4" x-show="index < items.length - 1" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- ============================== SCELTA BIBITA ============================== --}}
     <div x-cloak x-show="drinkSheet" class="fixed inset-0 z-[60] grid items-end sm:place-items-center" role="dialog" aria-modal="true" aria-label="Scegli la bibita">
         <div x-show="drinkSheet" x-transition.opacity.duration.300ms @click="drinkSheet = false" class="absolute inset-0 bg-black/55 backdrop-blur-sm"></div>
@@ -376,8 +461,12 @@
             <div class="mt-5 grid grid-cols-2 gap-2">
                 <template x-for="(drink, i) in drinks" :key="drink.id">
                     <button type="button" @click="chooseDrink(drink)" :style="`--i:${i}`"
-                            class="press reveal rounded-2xl border border-line bg-raised/60 px-4 py-4 text-left text-[15px] font-semibold hover:border-brand hover:bg-brand/10"
-                            x-text="drink.name"></button>
+                            class="press reveal flex items-center gap-3 rounded-2xl border border-line bg-raised/60 p-2 pr-3 text-left text-[15px] font-semibold hover:border-brand hover:bg-brand/10">
+                        <span class="photo-ph grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl">
+                            <template x-if="drink.image"><img :src="drink.image" alt="" class="size-full object-cover"></template>
+                        </span>
+                        <span x-text="drink.name"></span>
+                    </button>
                 </template>
             </div>
             <p class="mt-4 text-[13px] text-muted">La bibita è compresa nel prezzo del menù.</p>
