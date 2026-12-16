@@ -82,14 +82,23 @@ class ProductSeeder extends Seeder
             $this->attachImage($product, $file);
         }
 
-        foreach (['Coca-Cola', 'Fanta', 'Sprite', 'Estathé pesca', 'Acqua naturale', 'Acqua frizzante'] as $i => $drink) {
-            Product::updateOrCreate(['kind' => Product::KIND_DRINK, 'name' => $drink], [
+        $drinks = [
+            'Coca-Cola' => 'coca-cola',
+            'Fanta' => 'fanta',
+            'Sprite' => 'sprite',
+            'Estathé pesca' => 'estathe-pesca',
+            'Acqua naturale' => 'acqua-naturale',
+            'Acqua frizzante' => 'acqua-frizzante',
+        ];
+        foreach (array_keys($drinks) as $i => $drink) {
+            $byName[$drink] = Product::updateOrCreate(['kind' => Product::KIND_DRINK, 'name' => $drink], [
                 'label' => $drink,
                 'category' => 'Bibite',
                 'price_cents' => 150,
                 'is_hot' => false,
                 'sort_order' => $i + 1,
             ]);
+            $this->attachImage($byName[$drink], $drinks[$drink]);
         }
     }
 

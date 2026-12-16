@@ -98,7 +98,7 @@
                                 <span class="mt-1 w-fit rounded-full px-2 py-0.5 text-[10.5px] font-semibold {{ $tones[$p->badge_tone] ?? $tones['light'] }}">{{ $p->badge }}</span>
                             @endif
                             <div class="mt-auto flex items-center justify-between pt-2">
-                                <span class="font-wide text-[15px] font-bold">{{ $p->price() }}</span>
+                                <span class="font-wide text-[15px] font-bold whitespace-nowrap">{{ $p->price() }}</span>
                                 <form method="POST" action="{{ route('bar.products.toggle', $p) }}">
                                     @csrf
                                     <button class="flex items-center gap-2 text-[12px] text-muted" aria-label="{{ $p->is_available ? 'Segna come esaurito' : 'Rendi disponibile' }}">
