@@ -2,15 +2,22 @@
     use App\Support\Service;
 
     $user = auth()->user();
-    $pickup = Service::pickupLabel();
     $shop = [
         'products' => $products->map->toMenuArray()->values(),
         'offer' => $offer?->toMenuArray(),
         'drinks' => $drinks->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'image' => $d->imageUrl()])->values(),
-        'open' => $isOpen,
-        'locked' => (bool) $todayOrder,
+        'slots' => $slots,
+        'slot' => $slot,
         'ignoreCutoff' => $clock['ignoreCutoff'],
-        'storeUrl' => route('orders.store'),
+        'storeUrl' => $editing ? route('orders.update', $editing) : route('orders.store'),
+        'method' => $editing ? 'PUT' : 'POST',
+        'editing' => (bool) $editing,
+        // In modifica il carrello parte dall'ordine salvato.
+        'cart' => $editing ? $editing->items
+            ->filter(fn ($i) => $i->product_id && $products->concat([$offer])->filter()->contains('id', $i->product_id))
+            ->map(fn ($i) => ['id' => $i->product_id, 'drinkId' => $i->drink_product_id, 'qty' => $i->quantity])
+            ->values() : null,
+        'note' => $editing?->note,
         'storageKey' => 'panini-cart-'.$user->id.'-'.Service::today()->toDateString(),
         'max' => config('panini.max_quantity'),
     ];
@@ -23,7 +30,7 @@
 @endphp
 
 <x-layout title="Panini">
-<div x-data="shop(@js($shop))" @service-closed.window="onClosed()" @keydown.escape.window="sheet = false; drinkSheet = false"
+<div x-data="shop(@js($shop))" @service-closed.window="onClosed($event.detail)" @keydown.escape.window="sheet = false; drinkSheet = false"
      class="mx-auto max-w-[1240px] px-3.5 pb-36 pt-3.5 sm:px-6 sm:pt-5 lg:px-8">
 
     <x-student-header active="menu" cart />
@@ -35,7 +42,7 @@
 
             <div class="inline-flex w-fit items-center gap-2 rounded-full bg-raised px-3 py-1.5 text-[12.5px] text-muted">
                 <span class="live-dot size-1.5 rounded-full bg-lime text-lime"></span>
-                <span><span class="hidden sm:inline">{{ Service::dateLabel() }} · </span>Ricreazione delle {{ $pickup }}</span>
+                <span><span class="hidden sm:inline">{{ Service::dateLabel() }} · </span>Ritiro alle {{ collect($slots)->pluck('pickupLabel')->implode(' o alle ') }}</span>
             </div>
 
             <h1 class="mt-6 font-display text-[clamp(3.6rem,15vw,5.2rem)] uppercase leading-[.88] sm:mt-auto sm:text-[clamp(5rem,9vw,7.4rem)]">
@@ -76,8 +83,9 @@
                 <div class="flex items-center gap-3 rounded-full bg-brand py-2 pl-4 pr-2 text-ink sm:hidden">
                     <x-icon name="clock" class="size-5" />
                     <p class="text-[15px] font-semibold">
-                        <span x-show="!shut">Prenota entro le</span><span x-show="shut" x-cloak>Prenotazioni chiuse alle</span>
-                        <span class="font-wide text-[17px] font-extrabold">{{ $clock['cutoffLabel'] }}</span>
+                        <span x-text="shut ? 'Prenotazioni chiuse alle' : 'Entro le'">Entro le</span>
+                        <span class="font-wide text-[17px] font-extrabold" x-text="current.cutoffLabel">{{ $clock['slots'][0]['cutoffLabel'] }}</span>
+                        <span class="text-[13px] font-medium opacity-75" x-show="!shut" x-text="'· ' + current.label.toLowerCase()"></span>
                     </p>
                     <span class="ml-auto rounded-full bg-ink px-4 py-2 font-wide text-[13px] font-bold text-brand" :class="urgent && 'urgent'" x-text="label"></span>
                 </div>
@@ -85,10 +93,14 @@
                 {{-- tablet e desktop: scheda --}}
                 <div class="hidden h-full flex-col rounded-[28px] bg-brand p-6 text-ink sm:flex lg:min-h-[190px]">
                     <div class="flex items-start justify-between gap-3">
-                        <p class="text-[14px] font-semibold" x-text="shut ? 'Prenotazioni chiuse alle' : 'Prenotazioni chiudono alle'">Prenotazioni chiudono alle</p>
+                        <p class="text-[14px] font-semibold">
+                            <span x-text="shut ? 'Prenotazioni chiuse alle' : 'Prenotazioni chiudono alle'">Prenotazioni chiudono alle</span>
+                            <span x-show="!shut" class="block text-[12.5px] font-medium opacity-75" x-text="'per la ' + current.label.toLowerCase() + ' delle ' + current.pickupLabel"></span>
+                        </p>
                         <span class="rounded-full bg-ink px-3 py-1.5 font-wide text-[12px] font-bold text-brand" :class="urgent && 'urgent'" x-text="label"></span>
                     </div>
-                    <p class="mt-2 font-display text-[64px] leading-none tracking-tight sm:text-[72px]">{{ $clock['cutoffLabel'] }}</p>
+                    <p class="mt-2 font-display text-[64px] leading-none tracking-tight sm:text-[72px]" x-text="current.cutoffLabel">{{ $clock['slots'][0]['cutoffLabel'] }}</p>
+                    <p x-show="next" x-cloak class="mt-1 text-[12.5px] font-medium opacity-75" x-text="next && ('Poi ' + next.label.toLowerCase() + ': entro le ' + next.cutoffLabel)"></p>
                     <div class="mt-auto flex gap-1.5 pt-5" aria-hidden="true">
                         <template x-for="i in segments" :key="i">
                             <span class="h-[7px] flex-1 rounded-full transition-colors duration-700" :class="i <= filled ? 'bg-ink' : 'bg-ink/20'"></span>
@@ -115,7 +127,7 @@
                         <p class="mt-1.5 text-[13px] leading-snug text-offer-muted">{{ $offer->description }}</p>
                         <div class="mt-auto flex items-center justify-between pt-3">
                             <span class="font-wide text-[21px] font-extrabold">{{ $offer->price() }}</span>
-                            <button type="button" @click="add({{ $offer->id }}, $event)" :aria-disabled="!canOrder"
+                            <button type="button" @click="add({{ $offer->id }}, $event)" :aria-disabled="!anyAvailable"
                                     class="press relative grid size-12 place-items-center rounded-full bg-offer-btn text-offer-btn-fg hover:scale-105 aria-disabled:opacity-40 aria-disabled:hover:scale-100"
                                     aria-label="Aggiungi {{ $offer->name }}">
                                 <x-icon name="plus" class="size-5" />
@@ -130,16 +142,29 @@
         </div>
     </section>
 
-    {{-- Ordine già fatto oggi --}}
-    @if ($todayOrder)
-        <a href="{{ route('orders.index') }}" class="reveal group mt-3.5 flex items-center gap-4 rounded-[24px] border border-lime/30 bg-lime/[.08] p-4 sm:mt-4 sm:p-5" style="--i:4">
-            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-lime text-ink"><x-icon name="check" class="size-5" /></span>
+    {{-- Ordini già fatti oggi --}}
+    @if ($editing)
+        <div class="reveal mt-3.5 flex items-center gap-4 rounded-[24px] border border-brand/35 bg-brand/[.08] p-4 sm:mt-4 sm:p-5" style="--i:4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-ink"><x-icon name="edit" class="size-5" /></span>
             <span class="min-w-0 flex-1">
-                <span class="block font-wide text-[15px] font-bold">Ordine n° {{ $todayOrder->number }} confermato</span>
-                <span class="block truncate text-[13px] text-muted">{{ $todayOrder->summary() }} · {{ $todayOrder->total() }}</span>
+                <span class="block font-wide text-[15px] font-bold">Stai modificando l'ordine n° {{ $editing->number }} · {{ $editing->slotLabel() }}</span>
+                <span class="block text-[13px] text-muted">Cambia il carrello e salva entro le {{ Service::cutoffLabel($editing->slot) }}. Il numero resta lo stesso.</span>
             </span>
-            <x-icon name="chevron-right" class="size-5 text-muted transition-transform group-hover:translate-x-1" />
-        </a>
+            <a href="{{ route('orders.index') }}" class="press shrink-0 rounded-full border border-line-strong px-4 py-2.5 text-[13.5px] font-medium hover:bg-raised">Lascia com'è</a>
+        </div>
+    @elseif ($todayOrders->isNotEmpty())
+        <div class="mt-3.5 grid gap-3 sm:mt-4 {{ $todayOrders->count() > 1 ? 'md:grid-cols-2' : '' }}">
+            @foreach ($todayOrders as $o)
+                <a href="{{ route('orders.index') }}" class="reveal group flex items-center gap-4 rounded-[24px] border border-lime/30 bg-lime/[.08] p-4 sm:p-5" style="--i:{{ 4 + $loop->index }}">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-full bg-lime text-ink"><x-icon name="check" class="size-5" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-wide text-[15px] font-bold">{{ $o->slotLabel() }} · n° {{ $o->number }} confermato</span>
+                        <span class="block truncate text-[13px] text-muted">{{ $o->summary() }} · {{ $o->total() }}</span>
+                    </span>
+                    <x-icon name="chevron-right" class="size-5 text-muted transition-transform group-hover:translate-x-1" />
+                </a>
+            @endforeach
+        </div>
     @endif
 
     {{-- ============================== LISTINO ============================== --}}
@@ -224,7 +249,7 @@
                             <span class="pb-2 font-wide text-[16px] font-bold sm:text-[16.5px]">{{ $p->price() }}</span>
 
                             {{-- pulsante + --}}
-                            <button type="button" x-show="!qty({{ $p->id }})" @click="add({{ $p->id }}, $event)" :aria-disabled="!canOrder"
+                            <button type="button" x-show="!qty({{ $p->id }})" @click="add({{ $p->id }}, $event)" :aria-disabled="!anyAvailable"
                                     class="press grid size-10 place-items-center rounded-full bg-brand text-ink hover:scale-110 hover:bg-brand-hover aria-disabled:bg-raised aria-disabled:text-subtle aria-disabled:hover:scale-100 aria-disabled:hover:bg-raised"
                                     aria-label="Aggiungi {{ $p->name }}">
                                 <x-icon name="plus" class="size-5" />
@@ -278,11 +303,19 @@
         <div data-cart-target class="pointer-events-auto mx-auto flex max-w-[700px] items-center gap-3 rounded-[28px] border border-line-strong bg-surface/85 p-2 pl-5 shadow-[var(--shadow-float)] backdrop-blur-xl sm:rounded-full">
             <button type="button" @click="sheet = true" class="min-w-0 flex-1 py-1 text-left">
                 <span class="block truncate text-[12.5px] text-muted">
-                    <span data-cart-count class="inline-block" x-text="count === 1 ? '1 prodotto' : count + ' prodotti'"></span><span class="hidden sm:inline"> · ritiro alle {{ $pickup }} a nome di {{ $user->name }}</span>
+                    <span data-cart-count class="inline-block" x-text="count === 1 ? '1 prodotto' : count + ' prodotti'"></span><span class="hidden sm:inline" x-text="' · ' + current.label.toLowerCase() + ', ritiro alle ' + current.pickupLabel"></span>
                 </span>
                 <span class="block truncate font-wide text-[22px] font-extrabold leading-tight sm:hidden" x-text="euro(total)"></span>
                 <span class="hidden truncate text-[14px] font-medium sm:block" x-text="summary"></span>
             </button>
+            <div x-show="slots.length > 1 && !editing" class="hidden shrink-0 items-center rounded-full bg-raised p-1 sm:flex" role="group" aria-label="Fascia di ritiro">
+                <template x-for="s in slots" :key="s.key">
+                    <button type="button" @click="pickSlot(s.key)" :aria-pressed="slot === s.key" :title="s.label + ' · ' + slotNote(s)"
+                            class="rounded-full px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-300"
+                            :class="slot === s.key ? 'bg-cream text-ink' : (available(s) ? 'text-muted hover:text-fg' : 'text-subtle line-through')"
+                            x-text="'Ore ' + s.pickupLabel"></button>
+                </template>
+            </div>
             <span class="hidden font-wide text-[20px] font-extrabold sm:block" x-text="euro(total)"></span>
             <button type="button" @click="sheet = true" class="press h-14 shrink-0 rounded-full bg-brand px-6 font-wide text-[16px] font-bold text-ink hover:bg-brand-hover sm:hidden">
                 Vai al carrello
@@ -290,7 +323,7 @@
             <button type="button" @click="submit()" :disabled="submitting || !canOrder"
                     class="press hidden h-[52px] shrink-0 items-center gap-2 rounded-full bg-brand px-7 font-wide text-[15px] font-bold text-ink hover:bg-brand-hover disabled:opacity-60 sm:flex">
                 <svg x-show="submitting" class="size-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                <span x-text="submitting ? 'Invio…' : 'Conferma ordine'">Conferma ordine</span>
+                <span x-text="submitting ? 'Invio…' : submitLabel">Conferma ordine</span>
             </button>
         </div>
     </div>
@@ -312,7 +345,28 @@
                     <x-icon name="x" class="size-[18px]" />
                 </button>
             </div>
-            <p class="px-6 text-[13.5px] text-muted">Ritiro alla ricreazione delle {{ $pickup }} · a nome di <span class="text-fg">{{ $user->name }}</span></p>
+            <p class="px-6 text-[13.5px] text-muted">Ritiro al banco a nome di <span class="text-fg">{{ $user->name }}</span></p>
+
+            {{-- Fascia di ritiro --}}
+            <div class="mt-4 px-4">
+                <p class="px-2 text-[12px] font-semibold uppercase tracking-[.1em] text-muted">Quando lo ritiri?</p>
+                <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Fascia di ritiro">
+                    <template x-for="s in slots" :key="s.key">
+                        <button type="button" role="radio" @click="pickSlot(s.key)" :aria-checked="slot === s.key" :aria-disabled="!available(s)"
+                                class="press relative rounded-[20px] border-2 p-3 pl-3.5 text-left transition-[border-color,background-color,opacity] duration-300"
+                                :class="slot === s.key ? 'border-brand bg-brand/10' : (available(s) ? 'border-line hover:border-line-strong' : 'border-line opacity-45')">
+                            <span class="flex items-center justify-between gap-2">
+                                <span class="truncate text-[13px] font-semibold" x-text="s.label"></span>
+                                <span class="grid size-[18px] shrink-0 place-items-center rounded-full border-2 transition-colors duration-300" :class="slot === s.key ? 'border-brand' : 'border-line-strong'">
+                                    <span class="size-2 rounded-full bg-brand transition-transform duration-300" :class="slot === s.key ? 'scale-100' : 'scale-0'"></span>
+                                </span>
+                            </span>
+                            <span class="mt-0.5 block font-wide text-[21px] font-extrabold leading-tight" x-text="'Ore ' + s.pickupLabel"></span>
+                            <span class="block truncate text-[12px] text-muted" x-text="slotNote(s)"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
 
             <div class="mt-4 flex-1 overflow-y-auto px-4">
                 <template x-if="!cart.length">
@@ -370,7 +424,7 @@
                 <button type="button" @click="submit()" :disabled="!cart.length || submitting || !canOrder"
                         class="press flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand font-wide text-[17px] font-bold text-ink hover:bg-brand-hover disabled:opacity-50">
                     <svg x-show="submitting" class="size-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-                    <span x-text="!canOrder ? (locked ? 'Hai già ordinato oggi' : 'Prenotazioni chiuse') : (submitting ? 'Invio in corso…' : 'Conferma ordine')">Conferma ordine</span>
+                    <span x-text="!canOrder ? blockedLabel : (submitting ? 'Invio in corso…' : submitLabel)">Conferma ordine</span>
                 </button>
             </div>
         </div>

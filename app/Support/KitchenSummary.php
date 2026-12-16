@@ -13,16 +13,18 @@ use Illuminate\Support\Collection;
  */
 class KitchenSummary
 {
-    public static function for(CarbonInterface $date): array
+    public static function for(CarbonInterface $date, ?string $slot = null): array
     {
         $orders = Order::query()
             ->forDate($date)
+            ->when($slot, fn ($q) => $q->where('slot', $slot))
             ->with(['user', 'items.product.includes'])
             ->orderBy('number')
             ->get();
 
         $ready = PrepStatus::query()
             ->whereDate('service_date', $date)
+            ->when($slot, fn ($q) => $q->where('slot', $slot))
             ->whereNotNull('ready_at')
             ->pluck('product_id')
             ->flip();

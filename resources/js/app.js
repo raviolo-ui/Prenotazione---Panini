@@ -206,7 +206,7 @@ Alpine.data('countdown', (clock) => ({
   now: clock.now,
   segments: 12,
   timer: null,
-  wasClosed: null,
+  lastOpen: null,
 
   init() {
     this.tick();
@@ -217,20 +217,41 @@ Alpine.data('countdown', (clock) => ({
   },
   tick() {
     this.now = Date.now() + this.offset;
-    if (this.wasClosed === false && this.closed) {
-      this.$dispatch('service-closed');
+    // Quando una fascia chiude, il listino lo deve sapere.
+    const open = this.openKeys.join();
+    if (this.lastOpen !== null && open !== this.lastOpen) {
+      this.lastOpen
+        .split(',')
+        .filter((k) => k && !this.openKeys.includes(k))
+        .forEach((slot) => this.$dispatch('service-closed', { slot }));
     }
-    this.wasClosed = this.closed;
+    this.lastOpen = open;
+  },
+  get openKeys() {
+    if (!clock.serviceDay) return [];
+    return clock.slots.filter((s) => this.now < s.cutoff).map((s) => s.key);
+  },
+  // La prima fascia ancora aperta; se sono tutte chiuse, l'ultima.
+  get current() {
+    return clock.slots.find((s) => this.openKeys.includes(s.key)) || clock.slots[clock.slots.length - 1];
+  },
+  // Posizione della fascia corrente (per chiave: i getter restituiscono copie reattive).
+  get index() {
+    return clock.slots.findIndex((s) => s.key === this.current.key);
+  },
+  get next() {
+    const i = this.index;
+    return this.closed ? null : clock.slots[i + 1] || null;
   },
   get closed() {
-    return !clock.serviceDay || this.now >= clock.cutoff;
+    return !this.openKeys.length;
   },
   // Chiuse davvero (in modalità test si può ordinare comunque).
   get shut() {
     return this.closed && !clock.ignoreCutoff;
   },
   get minutes() {
-    return Math.max(0, Math.ceil((clock.cutoff - this.now) / 60000));
+    return Math.max(0, Math.ceil((this.current.cutoff - this.now) / 60000));
   },
   get label() {
     if (!clock.serviceDay) return clock.ignoreCutoff ? 'Test' : 'Chiuso oggi';
@@ -242,9 +263,12 @@ Alpine.data('countdown', (clock) => ({
   get urgent() {
     return !this.closed && this.minutes <= 15;
   },
+  // La barra si riempie dall'apertura (o dalla chiusura della fascia prima) alla chiusura di questa.
   get filled() {
-    const span = clock.cutoff - clock.opens;
-    const done = span > 0 ? (this.now - clock.opens) / span : 1;
+    const i = this.index;
+    const from = i > 0 ? clock.slots[i - 1].cutoff : clock.opens;
+    const span = this.current.cutoff - from;
+    const done = span > 0 ? (this.now - from) / span : 1;
     return Math.round(Math.min(1, Math.max(0, done)) * this.segments);
   },
 }));
@@ -257,8 +281,9 @@ Alpine.data('shop', (cfg) => ({
   products: cfg.products,
   offer: cfg.offer,
   drinks: cfg.drinks,
-  open: cfg.open,
-  locked: cfg.locked,
+  slots: cfg.slots,
+  slot: cfg.slot,
+  editing: !!cfg.editing,
   max: cfg.max || 10,
   filter: 'Tutto',
   cart: [],
@@ -270,11 +295,17 @@ Alpine.data('shop', (cfg) => ({
   error: null,
 
   init() {
+    if (cfg.editing) {
+      this.cart = (cfg.cart || []).filter((l) => this.find(l.id));
+      this.note = cfg.note || '';
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(cfg.storageKey) || 'null');
-      if (saved && !this.locked) {
+      if (saved && this.anyAvailable && !cfg.editing) {
         this.cart = (saved.cart || []).filter((l) => this.find(l.id) && l.qty > 0);
         this.note = saved.note || '';
+        const s = this.slots.find((x) => x.key === saved.slot);
+        if (s && this.available(s)) this.slot = s.key;
       }
     } catch {
       /* carrello salvato non valido: si riparte da vuoto */
@@ -282,12 +313,14 @@ Alpine.data('shop', (cfg) => ({
 
     this.$watch('cart', () => this.persist());
     this.$watch('note', () => this.persist());
+    this.$watch('slot', () => this.persist());
     this.$watch('sheet', () => this.lockScroll());
     this.$watch('drinkSheet', () => this.lockScroll());
   },
 
   persist() {
-    localStorage.setItem(cfg.storageKey, JSON.stringify({ cart: this.cart, note: this.note }));
+    if (cfg.editing) return;
+    localStorage.setItem(cfg.storageKey, JSON.stringify({ cart: this.cart, note: this.note, slot: this.slot }));
   },
   lockScroll() {
     document.documentElement.classList.toggle('overflow-hidden', this.sheet || this.drinkSheet);
@@ -314,8 +347,41 @@ Alpine.data('shop', (cfg) => ({
   },
 
   /* Carrello */
+  get submitLabel() {
+    return cfg.editing ? 'Salva modifiche' : 'Conferma ordine';
+  },
+  /* Fasce di ritiro */
+  get current() {
+    return this.slots.find((s) => s.key === this.slot) || this.slots[0];
+  },
+  available(s) {
+    const open = s.open || cfg.ignoreCutoff;
+    // In modifica la fascia resta quella dell'ordine.
+    if (this.editing) return open && s.key === cfg.slot;
+    return open && !s.taken;
+  },
+  get anyAvailable() {
+    return this.slots.some((s) => this.available(s));
+  },
+  slotNote(s) {
+    if (this.editing && s.key !== cfg.slot) return 'Non in questa modifica';
+    if (s.taken && !this.editing) return 'Hai già ordinato';
+    if (!s.open && !cfg.ignoreCutoff) return `Chiusa alle ${s.cutoffLabel}`;
+    return `Prenota entro le ${s.cutoffLabel}`;
+  },
+  pickSlot(key) {
+    const s = this.slots.find((x) => x.key === key);
+    if (!s || key === this.slot) return;
+    if (!this.available(s)) return toast(`${s.label}: ${this.slotNote(s).toLowerCase()}.`, { type: 'error' });
+    this.slot = key;
+  },
+  get blockedLabel() {
+    const s = this.current;
+    if (s.taken && !this.editing) return `Hai già ordinato per le ${s.pickupLabel}`;
+    return 'Prenotazioni chiuse';
+  },
   get canOrder() {
-    return this.open && !this.locked;
+    return this.available(this.current);
   },
   get count() {
     return this.cart.reduce((s, l) => s + l.qty, 0);
@@ -337,7 +403,7 @@ Alpine.data('shop', (cfg) => ({
   },
 
   add(id, event) {
-    if (!this.canOrder) return this.explainClosed();
+    if (!this.anyAvailable) return this.explainClosed();
     const product = this.find(id);
     if (!product) return;
     if (product.kind === 'menu') {
@@ -372,7 +438,7 @@ Alpine.data('shop', (cfg) => ({
     }
   },
   inc(line) {
-    if (!this.canOrder) return this.explainClosed();
+    if (!this.anyAvailable) return this.explainClosed();
     if (line.qty >= this.max) return toast(`Massimo ${this.max} per prodotto.`);
     line.qty++;
   },
@@ -384,27 +450,44 @@ Alpine.data('shop', (cfg) => ({
     this.cart = [];
   },
   explainClosed() {
-    toast(this.locked ? 'Hai già un ordine per oggi: lo trovi in "I miei ordini".' : 'Le prenotazioni di oggi sono chiuse.', { type: 'error' });
+    const taken = this.slots.some((s) => s.taken) && this.slots.every((s) => s.taken || !s.open);
+    toast(taken ? 'Hai già ordinato per oggi: trovi i tuoi ordini in "I miei ordini".' : 'Le prenotazioni di oggi sono chiuse.', { type: 'error' });
   },
-  onClosed() {
+  onClosed(detail) {
     if (cfg.ignoreCutoff) return;
-    this.open = false;
-    toast('Le prenotazioni di oggi si sono appena chiuse.', { type: 'error', timeout: 6000 });
+    const s = this.slots.find((x) => x.key === detail?.slot);
+    if (!s) return;
+    s.open = false;
+    // Se era la fascia scelta, si passa alla prossima ancora libera.
+    const next = this.slots.find((x) => this.available(x));
+    if (this.slot === s.key && next && !this.editing) {
+      this.slot = next.key;
+      toast(`Prenotazioni per la ${s.label.toLowerCase()} chiuse: il carrello ora è per le ${next.pickupLabel}.`, { timeout: 7000 });
+    } else {
+      toast(`Le prenotazioni per la ${s.label.toLowerCase()} si sono appena chiuse.`, { type: 'error', timeout: 6000 });
+    }
   },
 
   async submit() {
     if (!this.count || this.submitting) return;
-    if (!this.canOrder) return this.explainClosed();
+    if (!this.canOrder) {
+      const next = this.slots.find((x) => this.available(x));
+      if (!next) return this.explainClosed();
+      this.sheet = true;
+      return toast(`Scegli quando ritirarlo: ${this.blockedLabel.toLowerCase()}.`, { type: 'error' });
+    }
     this.submitting = true;
     this.error = null;
     try {
       const res = await api(cfg.storeUrl, {
+        method: cfg.method || 'POST',
         body: {
           items: this.cart.map((l) => ({ product_id: l.id, quantity: l.qty, drink_id: l.drinkId })),
           note: this.note || null,
+          slot: this.slot,
         },
       });
-      localStorage.removeItem(cfg.storageKey);
+      if (!cfg.editing) localStorage.removeItem(cfg.storageKey);
       window.location.assign(res.redirect);
     } catch (e) {
       this.error = e.message;
@@ -420,6 +503,7 @@ Alpine.data('shop', (cfg) => ({
 
 Alpine.data('barBoard', (cfg) => ({
   d: cfg.data,
+  slot: cfg.data.service.slot,
   tab: 'todo',
   q: '',
   view: 'prep',
@@ -439,10 +523,31 @@ Alpine.data('barBoard', (cfg) => ({
   async refresh() {
     if (Object.values(this.busy).some(Boolean)) return;
     try {
-      const data = await api(cfg.dataUrl, { method: 'GET' });
-      vt(() => (this.d = data));
+      const data = await api(this.url(cfg.dataUrl), { method: 'GET' });
+      if (data.service.slot === this.slot) vt(() => (this.d = data));
     } catch {
       /* nuovo tentativo al prossimo giro */
+    }
+  },
+
+  url(base) {
+    return `${base}${base.includes('?') ? '&' : '?'}fascia=${encodeURIComponent(this.slot)}`;
+  },
+  get slotInfo() {
+    return this.d.service.slots.find((s) => s.key === this.slot) || this.d.service.slots[0];
+  },
+  async setSlot(key) {
+    if (key === this.slot) return;
+    this.slot = key;
+    this.q = '';
+    const url = new URL(window.location.href);
+    url.searchParams.set('fascia', key);
+    history.replaceState(null, '', url);
+    try {
+      const data = await api(this.url(cfg.dataUrl), { method: 'GET' });
+      if (data.service.slot === this.slot) vt(() => (this.d = data));
+    } catch (e) {
+      toast(e.message, { type: 'error' });
     }
   },
 
@@ -493,7 +598,7 @@ Alpine.data('barBoard', (cfg) => ({
     });
 
     try {
-      this.d = await api(cfg.prepUrl.replace('__ID__', item.productId));
+      this.d = await api(this.url(cfg.prepUrl.replace('__ID__', item.productId)));
     } catch (e) {
       toast(e.message, { type: 'error' });
       this.busy[key] = false;
@@ -515,7 +620,7 @@ Alpine.data('barBoard', (cfg) => ({
     });
 
     try {
-      this.d = await api(cfg.deliverUrl.replace('__ID__', order.id));
+      this.d = await api(this.url(cfg.deliverUrl.replace('__ID__', order.id)));
       if (delivering) {
         toast(`N° ${order.number} · ${order.name} consegnato`, {
           type: 'success',

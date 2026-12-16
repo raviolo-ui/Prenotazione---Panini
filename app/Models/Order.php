@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Money;
+use App\Support\Service;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
-    protected $fillable = ['user_id', 'service_date', 'number', 'total_cents', 'note', 'delivered_at'];
+    protected $fillable = ['user_id', 'service_date', 'slot', 'number', 'total_cents', 'note', 'delivered_at'];
 
     protected function casts(): array
     {
@@ -37,9 +38,41 @@ class Order extends Model
         $query->whereDate('service_date', $date);
     }
 
+    /** Ordina per fascia: prima la ricreazione, poi la pausa pranzo. */
+    public function scopeBySlot(Builder $query): void
+    {
+        $keys = Service::slotKeys();
+        $cases = collect($keys)->map(fn ($k, $i) => 'WHEN ? THEN '.$i)->implode(' ');
+        $query->orderByRaw("CASE slot {$cases} ELSE 99 END", $keys);
+    }
+
+    public function slotLabel(): string
+    {
+        return Service::slotLabel($this->slot);
+    }
+
+    public function pickupLabel(): string
+    {
+        return Service::pickupLabel($this->slot);
+    }
+
+    /** "alla pausa pranzo delle 13:20" */
+    public function pickupPhrase(): string
+    {
+        return Service::pickupPhrase($this->slot);
+    }
+
     public function isDelivered(): bool
     {
         return $this->delivered_at !== null;
+    }
+
+    /** Si può ancora modificare o annullare: è di oggi, non è stato consegnato e le prenotazioni sono aperte. */
+    public function isEditable(): bool
+    {
+        return ! $this->isDelivered()
+            && $this->service_date->isSameDay(Service::today())
+            && Service::isOpen($this->slot);
     }
 
     public function total(): string
@@ -63,6 +96,7 @@ class Order extends Model
         return [
             'id' => $this->id,
             'number' => $this->number,
+            'slot' => $this->slot,
             'name' => $this->user->name,
             'email' => $this->user->email,
             'summary' => $this->summary(),

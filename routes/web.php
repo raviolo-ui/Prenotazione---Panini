@@ -30,7 +30,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('student')->group(function () {
         Route::get('/panini', [MenuController::class, 'index'])->name('menu');
         Route::get('/i-miei-ordini', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/i-miei-ordini/{order}/modifica', [MenuController::class, 'edit'])->name('orders.edit');
         Route::post('/ordini', [OrderController::class, 'store'])->name('orders.store');
+        Route::put('/ordini/{order}', [OrderController::class, 'update'])->name('orders.update');
         Route::delete('/ordini/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     });
 

@@ -32,7 +32,7 @@
             </h1>
 
             <p class="reveal relative mt-10 hidden max-w-md text-[17px] leading-relaxed lg:block lg:mt-24" style="--i:6">
-                Il bar della scuola, senza coda: ordina il tuo panino prima delle {{ \App\Support\Service::cutoffLabel() }} e ritiralo alla ricreazione.
+                Il bar della scuola, senza coda: ordina il tuo panino e ritiralo alla ricreazione delle {{ \App\Support\Service::pickupLabel('ricreazione') }} o alla pausa pranzo delle {{ \App\Support\Service::pickupLabel('pranzo') }}.
             </p>
         </section>
 

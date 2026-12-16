@@ -15,9 +15,9 @@
     <div class="mt-5 flex flex-wrap items-end justify-between gap-4 sm:mt-7">
         <div>
             <span class="reveal inline-flex items-center gap-2 rounded-full bg-raised px-3 py-1.5 text-[12.5px] text-muted" style="--i:1">
-                <span class="size-1.5 rounded-full" :class="d.service.open ? 'live-dot bg-lime text-lime' : 'bg-brand'"></span>
-                <span class="sm:hidden" x-text="(d.service.open ? 'Aperte fino alle ' : 'Chiuse alle ') + d.service.cutoff + ' · ritiro alle ' + d.service.pickup"></span>
-                <span class="hidden sm:inline" x-text="(d.service.open ? 'Prenotazioni aperte fino alle ' : 'Prenotazioni chiuse alle ') + d.service.cutoff + ' · ritiro alla ricreazione delle ' + d.service.pickup"></span>
+                <span class="size-1.5 rounded-full" :class="slotInfo.open ? 'live-dot bg-lime text-lime' : 'bg-brand'"></span>
+                <span class="sm:hidden" x-text="(slotInfo.open ? 'Aperte fino alle ' : 'Chiuse alle ') + slotInfo.cutoffLabel + ' · ritiro alle ' + slotInfo.pickupLabel"></span>
+                <span class="hidden sm:inline" x-text="slotInfo.label + ': prenotazioni ' + (slotInfo.open ? 'aperte fino alle ' : 'chiuse alle ') + slotInfo.cutoffLabel + ' · ritiro alle ' + slotInfo.pickupLabel"></span>
             </span>
             <h1 class="reveal mt-3 font-display text-[40px] uppercase leading-none sm:text-[54px]" style="--i:2" x-text="d.service.dateLabel">{{ $data['service']['dateLabel'] }}</h1>
         </div>
@@ -25,6 +25,20 @@
             <x-icon name="print" class="size-[18px]" /> Stampa riepilogo
         </button>
     </div>
+
+    {{-- Fascia di ritiro --}}
+    <div x-data="slider" x-effect="slot; $nextTick(() => move())" class="reveal relative mt-5 flex w-full rounded-full border border-line bg-surface p-1 sm:inline-flex sm:w-auto print:hidden" style="--i:3" role="tablist" aria-label="Fascia di ritiro">
+        <span class="absolute inset-y-1 left-0 rounded-full bg-brand transition-all duration-500 ease-[cubic-bezier(.16,1,.3,1)]" :style="style"></span>
+        <template x-for="s in d.service.slots" :key="s.key">
+            <button type="button" role="tab" @click="setSlot(s.key)" :data-active="slot === s.key" :aria-selected="slot === s.key"
+                    class="relative flex flex-1 items-center justify-center gap-2 rounded-full px-5 py-3 text-[14.5px] font-semibold whitespace-nowrap transition-colors duration-300 sm:flex-none sm:py-2.5"
+                    :class="slot === s.key ? 'text-ink' : 'text-muted hover:text-fg'">
+                <span x-text="s.label + ' · ' + s.pickupLabel"></span>
+                <span class="rounded-full px-2 py-0.5 text-[12px] font-bold transition-colors" :class="slot === s.key ? 'bg-ink text-brand' : 'bg-raised text-fg'" x-text="s.todo" :title="s.todo + ' da consegnare'"></span>
+            </button>
+        </template>
+    </div>
+    <p class="mt-2 hidden text-[13px] text-muted print:block" x-text="slotInfo.label + ' · ritiro alle ' + slotInfo.pickupLabel"></p>
 
     {{-- Numeri --}}
     <section class="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

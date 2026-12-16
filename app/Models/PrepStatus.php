@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PrepStatus extends Model
 {
-    protected $fillable = ['service_date', 'product_id', 'ready_at'];
+    protected $fillable = ['service_date', 'slot', 'product_id', 'ready_at'];
 
     protected function casts(): array
     {

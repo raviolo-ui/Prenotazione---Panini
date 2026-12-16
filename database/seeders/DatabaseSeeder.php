@@ -80,6 +80,8 @@ class DatabaseSeeder extends Seeder
             $people = $students->shuffle()->take($count)->values();
 
             foreach ($people as $n => $student) {
+                // Circa un ordine su tre è per la pausa pranzo.
+                $lunch = $n % 3 === 2;
                 $lines = [];
                 if ($menu && mt_rand(1, 100) <= 15) {
                     $drink = $drinks->random();
@@ -93,10 +95,15 @@ class DatabaseSeeder extends Seeder
                 $order = Order::create([
                     'user_id' => $student->id,
                     'service_date' => $day->toDateString(),
+                    'slot' => $lunch ? 'pranzo' : 'ricreazione',
                     'number' => $n + 1,
                     'total_cents' => collect($lines)->sum(fn ($l) => $l['product']->price_cents * $l['qty']),
                     'note' => $notes[mt_rand(0, count($notes) - 1)],
-                    'delivered_at' => (! $isToday || $n < 7) ? $day->setTime(11, mt_rand(0, 14)) : null,
+                    'delivered_at' => match (true) {
+                        ! $isToday => $lunch ? $day->setTime(13, mt_rand(20, 34)) : $day->setTime(11, mt_rand(0, 14)),
+                        $n < 10 && ! $lunch => $day->setTime(11, mt_rand(0, 14)),
+                        default => null,
+                    },
                 ]);
 
                 foreach ($lines as $l) {
@@ -115,7 +122,7 @@ class DatabaseSeeder extends Seeder
         // Alcuni prodotti di oggi già pronti.
         foreach (['Rustico Piccante', 'Cotoletta', 'Hot Dog'] as $name) {
             if ($p = $items->firstWhere('name', $name)) {
-                PrepStatus::create(['service_date' => $today->toDateString(), 'product_id' => $p->id, 'ready_at' => now()]);
+                PrepStatus::create(['service_date' => $today->toDateString(), 'slot' => 'ricreazione', 'product_id' => $p->id, 'ready_at' => now()]);
             }
         }
     }
